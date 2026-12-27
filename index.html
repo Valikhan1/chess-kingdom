@@ -3230,5 +3230,81 @@ pickNextPuzzle();
   });
 })();
 </script>
+  <script>
+/* =====================================================================
+   АВТОЗАГРУЗКА PGN-УЧЕБНИКОВ ТРЕНЕРА ИЗ books.json (100% ОФФЛАЙН-КЭШ)
+   ===================================================================== */
+(function () {
+  if (!location.protocol.startsWith('http')) return;
+  if (typeof parsePgnToPuzzles !== 'function' || typeof rootState === 'undefined') return;
+
+  async function syncCoachBooks() {
+    try {
+      const res = await fetch('./books.json?t=' + Date.now(), { cache: 'no-cache' });
+      if (!res.ok) return;
+      const books = await res.json();
+      if (!Array.isArray(books) || !books.length) return;
+
+      let addedCount = 0;
+      let firstAddedId = null;
+
+      for (const book of books) {
+        const deckId = 'auto_' + book.id;
+        const ver = book.version || 1;
+        const existingIdx = rootState.decks.findIndex(d => d.id === deckId);
+
+        // Если книга уже загружена той же версии — пропускаем (экономим трафик и время!)
+        if (existingIdx !== -1 && (rootState.decks[existingIdx].bookVersion || 1) >= ver) {
+          continue;
+        }
+
+        const pgnRes = await fetch('./' + encodeURI(book.file));
+        if (!pgnRes.ok) continue;
+        const pgnText = await pgnRes.text();
+        const puzzles = parsePgnToPuzzles(pgnText);
+        if (!puzzles.length) continue;
+
+        // Постоянные ID задач, чтобы при обновлении книги прогресс учеников НЕ сбрасывался!
+        puzzles.forEach((p, idx) => { p.id = `${deckId}_${idx}`; });
+
+        const newDeck = {
+          id: deckId,
+          name: book.name || book.file,
+          computerFirst: !!book.computerFirst,
+          bookVersion: ver,
+          puzzles
+        };
+
+        if (existingIdx !== -1) {
+          rootState.decks[existingIdx] = newDeck;
+        } else {
+          rootState.decks.push(newDeck);
+          if (!firstAddedId) firstAddedId = deckId;
+        }
+        addedCount++;
+      }
+
+      if (addedCount > 0) {
+        // Новым ученикам (у кого еще 0 решенных задач) сразу открываем первый учебник тренера
+        const prof = getProfile();
+        if (firstAddedId && prof.activeDeckId === 'deck_default' && (prof.stats.totalSolved || 0) === 0) {
+          prof.activeDeckId = firstAddedId;
+          pickNextPuzzle();
+        }
+        saveState();
+        renderDecks();
+        renderPuzzleList();
+        updateHeaderStats();
+        showToast(`📚 Загружено учебников тренера: ${addedCount}!`);
+      }
+    } catch (e) {
+      // Если ученик открыл приложение без интернета — спокойно работаем с уже сохраненными книгами
+    }
+  }
+
+  // Ждем 800мс, чтобы сначала успела загрузиться база IndexedDB
+  window.addEventListener('load', () => setTimeout(syncCoachBooks, 800));
+})();
+</script>
 </body>
 </html>
