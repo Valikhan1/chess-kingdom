@@ -2947,7 +2947,7 @@ pickNextPuzzle();
 </script>
 <script>
 /* =====================================================================
-   PWA v2 + ФИКС МОБИЛЬНОЙ ВЕРСТКИ + ВСЕГДА ВИДИМАЯ КНОПКА УСТАНОВКИ
+   PWA v3: КОМПАКТНАЯ ШАПКА + ПЛАВАЮЩАЯ КНОПКА «ДАЛЬШЕ! 🚀» НА ТЕЛЕФОНЕ
    ===================================================================== */
 (function () {
   const st = document.createElement('style');
@@ -2955,27 +2955,70 @@ pickNextPuzzle();
     html, body { max-width: 100% !important; overflow-x: hidden !important; }
     header { width: 100% !important; }
     main > * { min-width: 0 !important; }
-    .mob-bottom-nav { display: none; }
+    .mob-bottom-nav, .mob-next-bar { display: none; }
     #btn-install-pwa { display: none; }
 
     @media (max-width: 900px) {
-      body { padding-bottom: 72px !important; }
-      header { padding: 7px 10px !important; gap: 6px !important; }
-      .logo { font-size: 0.96rem !important; }
+      body { padding-bottom: 76px !important; }
+
+      /* Компактная шапка в 1 аккуратную строку */
+      .logo { display: none !important; }
+      header { padding: 6px 8px !important; gap: 5px !important; justify-content: space-between !important; }
+      .header-left, .stats-bar { gap: 5px !important; }
       .rank-box, #btn-open-shop, #btn-open-badges, #btn-open-champs { display: none !important; }
-      .pill { padding: 4px 9px !important; font-size: 0.82rem !important; }
-      .profile-chip { padding: 3px 9px 3px 4px !important; font-size: 0.82rem !important; }
-      main { padding: 8px !important; gap: 8px !important; grid-template-columns: 1fr !important; }
-      .modes-bar { gap: 4px !important; padding: 4px !important; }
-      .mode-pill { font-size: 0.75rem !important; padding: 5px 6px !important; }
+      .profile-chip { padding: 2px 8px 2px 3px !important; font-size: 0.78rem !important; box-shadow: 0 2px 0 #0284c7 !important; }
+      .profile-chip-ava { width: 24px !important; height: 24px !important; font-size: 1rem !important; }
+      .pill { padding: 3px 8px !important; font-size: 0.78rem !important; box-shadow: 0 2px 0 #e2e8f0 !important; }
+      #btn-sound { padding: 3px 8px !important; font-size: 0.8rem !important; }
+
+      /* Режимы в 1 компактную строчку */
+      main { padding: 6px 8px !important; gap: 8px !important; grid-template-columns: 1fr !important; }
+      .modes-bar { flex-wrap: nowrap !important; gap: 4px !important; padding: 3px !important; }
+      .mode-pill { font-size: 0.7rem !important; padding: 5px 4px !important; gap: 3px !important; }
+      .mode-cnt { padding: 1px 4px !important; font-size: 0.65rem !important; }
+      .turn-banner { padding: 5px 10px !important; font-size: 0.86rem !important; }
+
       .board-stage { width: 100% !important; max-width: min(calc(100vw - 16px), 480px) !important; }
       body.has-arena .board-stage { width: 100% !important; max-width: min(calc(100vw - 16px), 440px) !important; }
 
+      /* Переключение вкладок Игра / Задачи */
       .left-col { display: none !important; }
       body.mob-tab-tasks .left-col { display: flex !important; }
       body.mob-tab-tasks .board-wrapper,
-      body.mob-tab-tasks .right-col { display: none !important; }
+      body.mob-tab-tasks .right-col,
+      body.mob-tab-tasks .mob-next-bar { display: none !important; }
 
+      /* Плавающая кнопка «Дальше! 🚀» прямо над нижним меню */
+      .mob-next-bar {
+        position: fixed;
+        left: 10px; right: 10px;
+        bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+        z-index: 85;
+        gap: 8px;
+        align-items: center;
+        animation: slideUpFast 0.22s cubic-bezier(.34,1.56,.64,1);
+      }
+      .mob-next-bar.visible { display: flex; }
+      .mob-next-bar .btn-green {
+        flex: 1;
+        padding: 12px 16px;
+        font-size: 1.05rem;
+        border-radius: 16px;
+        box-shadow: 0 5px 0 #15803d, 0 8px 20px rgba(0,0,0,0.22);
+      }
+      .mob-next-bar .mob-info-btn {
+        width: auto;
+        padding: 12px 14px;
+        border-radius: 16px;
+        font-size: 1rem;
+        background: #fef9c3;
+        border-color: #facc15;
+        color: #713f12;
+        box-shadow: 0 5px 0 #eab308, 0 8px 20px rgba(0,0,0,0.18);
+      }
+      @keyframes slideUpFast { from { transform: translateY(35px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+      /* Нижняя панель навигации */
       .mob-bottom-nav {
         display: grid;
         grid-template-columns: repeat(5, 1fr);
@@ -3000,10 +3043,56 @@ pickNextPuzzle();
 
   const hintLine = document.querySelector('.board-hint-line');
   if (hintLine && window.matchMedia('(pointer: coarse)').matches) {
-    hintLine.textContent = 'Перетаскивай фигуры пальцем • Кнопка ↗️ — рисовать стрелочки';
+    hintLine.textContent = 'Перетаскивай фигуры пальцем • ↗️ — стрелочки';
   }
 
-  // Нижняя панель навигации на телефоне
+  // Плавающая мобильная кнопка «Дальше! 🚀»
+  const mobNextBar = document.createElement('div');
+  mobNextBar.className = 'mob-next-bar';
+  mobNextBar.innerHTML = `
+    <button class="btn mob-info-btn" id="mob-scroll-info" title="Читать объяснение / Сундуки" style="display:none;">💬</button>
+    <button class="btn btn-green" id="mob-next-go">Дальше! 🚀</button>
+  `;
+  document.body.appendChild(mobNextBar);
+
+  const mobNextGo = document.getElementById('mob-next-go');
+  const mobScrollInfo = document.getElementById('mob-scroll-info');
+
+  function syncMobNextBar() {
+    const btnNext = document.getElementById('btn-next');
+    const btnPrac = document.getElementById('btn-practice');
+    const cBox = document.getElementById('ui-comment');
+    const nextVis = btnNext && btnNext.style.display !== 'none';
+    const pracVis = !nextVis && btnPrac && btnPrac.style.display !== 'none';
+
+    if (nextVis || pracVis) {
+      mobNextBar.classList.add('visible');
+      mobNextGo.textContent = nextVis ? (btnNext.textContent || 'Дальше! 🚀') : '🎮 Играть еще!';
+      mobNextGo.dataset.target = nextVis ? 'btn-next' : 'btn-practice';
+      mobScrollInfo.style.display = (cBox && cBox.style.display !== 'none') ? 'inline-flex' : 'none';
+    } else {
+      mobNextBar.classList.remove('visible');
+    }
+  }
+
+  mobNextGo.addEventListener('click', () => {
+    const targetId = mobNextGo.dataset.target || 'btn-next';
+    document.getElementById(targetId)?.click();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  mobScrollInfo.addEventListener('click', () => {
+    document.getElementById('ui-comment')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+
+  // Автоматически следим за появлением кнопок «Дальше!» и «Играть еще!»
+  const nextObs = new MutationObserver(syncMobNextBar);
+  ['btn-next', 'btn-practice', 'ui-comment'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) nextObs.observe(el, { attributes: true, attributeFilter: ['style'], childList: true });
+  });
+
+  // Нижняя панель навигации
   const nav = document.createElement('nav');
   nav.className = 'mob-bottom-nav';
   nav.innerHTML = `
@@ -3029,6 +3118,7 @@ pickNextPuzzle();
     const _origStart = startPuzzle;
     startPuzzle = function (p) {
       _origStart(p);
+      syncMobNextBar();
       if (document.body.classList.contains('mob-tab-tasks')) setMobTab('play');
     };
   }
@@ -3042,7 +3132,7 @@ pickNextPuzzle();
     window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
   }
 
-  // Кнопка «📲 Установить» (показывается, пока приложение еще не установлено!)
+  // Кнопка установки (исчезает, когда приложение уже установлено)
   const isInstalled = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
   const installBtn = document.createElement('button');
   installBtn.id = 'btn-install-pwa';
@@ -3051,16 +3141,8 @@ pickNextPuzzle();
   document.querySelector('.stats-bar')?.prepend(installBtn);
 
   let deferredPrompt = null;
-  if (!isInstalled && location.protocol.startsWith('http')) {
-    installBtn.style.display = 'inline-flex';
-  }
-
-  window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    deferredPrompt = e;
-    installBtn.style.display = 'inline-flex';
-  });
-
+  if (!isInstalled && location.protocol.startsWith('http')) installBtn.style.display = 'inline-flex';
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; installBtn.style.display = 'inline-flex'; });
   installBtn.addEventListener('click', async () => {
     if (deferredPrompt) {
       deferredPrompt.prompt();
@@ -3070,8 +3152,8 @@ pickNextPuzzle();
     } else {
       const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
       alert(isIOS
-        ? 'На iPhone нажмите кнопку «Поделиться» (⬆️ внизу) → «На экран "Домой"» → «Добавить»!'
-        : 'Нажмите на меню браузера (⋮ в углу экрана) → «Установить приложение» или «Добавить на главный экран»!');
+        ? 'На iPhone нажмите «Поделиться» (⬆️ внизу) → «На экран "Домой"» → «Добавить»!'
+        : 'Нажмите меню браузера (⋮) → «Установить приложение»!');
     }
   });
 })();
