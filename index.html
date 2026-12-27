@@ -3232,39 +3232,102 @@ pickNextPuzzle();
 </script>
   <script>
 /* =====================================================================
-   АВТОЗАГРУЗКА PGN-УЧЕБНИКОВ ТРЕНЕРА ИЗ books.json (100% ОФФЛАЙН-КЭШ)
+   АВТОЗАГРУЗКА PGN-УЧЕБНИКОВ v2 (Диагностика + Кодировки + Кнопка)
    ===================================================================== */
 (function () {
-  if (!location.protocol.startsWith('http')) return;
   if (typeof parsePgnToPuzzles !== 'function' || typeof rootState === 'undefined') return;
 
-  async function syncCoachBooks() {
-    try {
-      const res = await fetch('./books.json?t=' + Date.now(), { cache: 'no-cache' });
-      if (!res.ok) return;
-      const books = await res.json();
-      if (!Array.isArray(books) || !books.length) return;
+  // Добавляем кнопку и строчку статуса в «⚙️ Для тренера»
+  const coachBox = document.querySelector('details.coach-tools');
+  let statusEl = null;
+  if (coachBox) {
+    const btn = document.createElement('button');
+    btn.className = 'btn btn-green';
+    btn.style.marginTop = '8px';
+    btn.textContent = '🔄 Загрузить учебники (books.json)';
+    btn.addEventListener('click', () => syncCoachBooks(true));
+    coachBox.appendChild(btn);
 
-      let addedCount = 0;
-      let firstAddedId = null;
+    statusEl = document.createElement('div');
+    statusEl.style.cssText = 'font-size:0.74rem;font-weight:700;margin-top:6px;padding:6px 8px;border-radius:9px;background:#f1f5f9;color:#334155;line-height:1.35;';
+    statusEl.textContent = '⏳ Проверка books.json...';
+    coachBox.appendChild(statusEl);
+  }
+
+  function setBookStatus(msg, isErr = false) {
+    if (!statusEl) return;
+    statusEl.textContent = msg;
+    statusEl.style.background = isErr ? '#fee2e2' : '#dcfce7';
+    statusEl.style.color = isErr ? '#991b1b' : '#166534';
+  }
+
+  function decodePgnBuffer(buf) {
+    const u8 = new Uint8Array(buf);
+    if (u8.length >= 2 && u8[0] === 0xFF && u8[1] === 0xFE) return new TextDecoder('utf-16le').decode(u8);
+    if (u8.length >= 2 && u8[0] === 0xFE && u8[1] === 0xFF) return new TextDecoder('utf-16be').decode(u8);
+    const utf8 = new TextDecoder('utf-8').decode(u8);
+    if (utf8.includes('\uFFFD')) {
+      try { return new TextDecoder('windows-1251').decode(u8); } catch (e) {}
+    }
+    return utf8;
+  }
+
+  async function syncCoachBooks(manual = false) {
+    if (!location.protocol.startsWith('http')) {
+      setBookStatus('ℹ️ Автозагрузка работает только на сайте (https://), локально загружайте через кнопку выше.', false);
+      return;
+    }
+    try {
+      setBookStatus('⏳ Ищем books.json...');
+      const res = await fetch('./books.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) {
+        setBookStatus(`❌ Файл books.json не найден (код ${res.status}). Проверьте, нет ли .txt в конце имени!`, true);
+        if (manual) showToast('❌ Не найден books.json (код ' + res.status + ')');
+        return;
+      }
+
+      const rawJson = await res.text();
+      let books;
+      try {
+        books = JSON.parse(rawJson.replace(/^\uFEFF/, ''));
+      } catch (je) {
+        setBookStatus('❌ Ошибка синтаксиса в books.json (проверьте кавычки и запятые)!', true);
+        if (manual) showToast('❌ Ошибка в тексте books.json');
+        return;
+      }
+
+      if (!Array.isArray(books) || !books.length) {
+        setBookStatus('❌ В books.json пустой список книг.', true);
+        return;
+      }
+
+      let addedCount = 0, skippedCount = 0, firstAddedId = null;
+      const errors = [];
 
       for (const book of books) {
         const deckId = 'auto_' + book.id;
         const ver = book.version || 1;
         const existingIdx = rootState.decks.findIndex(d => d.id === deckId);
 
-        // Если книга уже загружена той же версии — пропускаем (экономим трафик и время!)
-        if (existingIdx !== -1 && (rootState.decks[existingIdx].bookVersion || 1) >= ver) {
+        if (!manual && existingIdx !== -1 && (rootState.decks[existingIdx].bookVersion || 1) >= ver) {
+          skippedCount++;
           continue;
         }
 
-        const pgnRes = await fetch('./' + encodeURI(book.file));
-        if (!pgnRes.ok) continue;
-        const pgnText = await pgnRes.text();
-        const puzzles = parsePgnToPuzzles(pgnText);
-        if (!puzzles.length) continue;
+        const pgnRes = await fetch('./' + encodeURI(book.file) + '?t=' + Date.now(), { cache: 'no-store' });
+        if (!pgnRes.ok) {
+          errors.push(`Не найден «${book.file}» (${pgnRes.status})`);
+          continue;
+        }
 
-        // Постоянные ID задач, чтобы при обновлении книги прогресс учеников НЕ сбрасывался!
+        const buf = await pgnRes.arrayBuffer();
+        const pgnText = decodePgnBuffer(buf);
+        const puzzles = parsePgnToPuzzles(pgnText);
+        if (!puzzles.length) {
+          errors.push(`В «${book.file}» не найдено задач`);
+          continue;
+        }
+
         puzzles.forEach((p, idx) => { p.id = `${deckId}_${idx}`; });
 
         const newDeck = {
@@ -3275,17 +3338,12 @@ pickNextPuzzle();
           puzzles
         };
 
-        if (existingIdx !== -1) {
-          rootState.decks[existingIdx] = newDeck;
-        } else {
-          rootState.decks.push(newDeck);
-          if (!firstAddedId) firstAddedId = deckId;
-        }
+        if (existingIdx !== -1) rootState.decks[existingIdx] = newDeck;
+        else { rootState.decks.push(newDeck); if (!firstAddedId) firstAddedId = deckId; }
         addedCount++;
       }
 
       if (addedCount > 0) {
-        // Новым ученикам (у кого еще 0 решенных задач) сразу открываем первый учебник тренера
         const prof = getProfile();
         if (firstAddedId && prof.activeDeckId === 'deck_default' && (prof.stats.totalSolved || 0) === 0) {
           prof.activeDeckId = firstAddedId;
@@ -3295,15 +3353,22 @@ pickNextPuzzle();
         renderDecks();
         renderPuzzleList();
         updateHeaderStats();
-        showToast(`📚 Загружено учебников тренера: ${addedCount}!`);
+        showToast(`📚 Загружено учебников: ${addedCount}!`);
+      }
+
+      if (errors.length) {
+        setBookStatus(`⚠️ Загружено: ${addedCount}, уже было: ${skippedCount}. Ошибки: ${errors.join('; ')}`, true);
+      } else {
+        setBookStatus(`✅ Учебники синхронизированы! Новых: ${addedCount}, в базе: ${addedCount + skippedCount}.`, false);
       }
     } catch (e) {
-      // Если ученик открыл приложение без интернета — спокойно работаем с уже сохраненными книгами
+      setBookStatus('📴 Оффлайн-режим (нет связи с сайтом).', false);
     }
   }
 
-  // Ждем 800мс, чтобы сначала успела загрузиться база IndexedDB
-  window.addEventListener('load', () => setTimeout(syncCoachBooks, 800));
+  function startSync() { setTimeout(() => syncCoachBooks(false), 900); }
+  if (document.readyState === 'complete') startSync();
+  else window.addEventListener('load', startSync);
 })();
 </script>
 </body>
