@@ -2,14 +2,14 @@
   {
     "id": "polgar1",
     "name": "📘 Учебник Полгар (мат)",
-    "file": "polgar.pgn",
+    "file": "polgar1.pgn",
     "computerFirst": false,
     "version": 1
   },
   {
     "id": "mate1",
     "name": "⚔️ Мат в 1 ход",
-    "file": "checkmates.pgn",
+    "file": "mate1.pgn",
     "computerFirst": false,
     "version": 1
   }
