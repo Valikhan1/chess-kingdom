@@ -824,7 +824,7 @@ function parsePgnToPuzzles(pgnText) {
     if (moves.length > 0) {
       puzzles.push({
         id: 'p_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6),
-        title: headers.Event && headers.Event !== '?' ? headers.Event : `Задачка #${idx + 1}`,
+        title: (headers.White && headers.White !== '?') ? headers.White : (headers.Event && headers.Event !== '?') ? headers.Event : `Задачка #${idx + 1}`,
         fen: startFen, moves, comment: comments.join(' ')
       });
     }
