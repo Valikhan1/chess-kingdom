@@ -13,4 +13,11 @@
     "computerFirst": false,
     "version": 1
   }
+  {
+    "id": "ForcedMates",
+    "name": "⚔️ Форсированный мат",
+    "file": "ForcedMates.pgn",
+    "computerFirst": false,
+    "version": 1
+  }
 ]
