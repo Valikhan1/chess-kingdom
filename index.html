@@ -3373,5 +3373,276 @@ pickNextPuzzle();
   else window.addEventListener('load', startSync);
 })();
 </script>
+  <script>
+/* =====================================================================
+   ЖИВОЙ БОСС: Движения, Угрозы, Удары мечом, Выпад и Режим Ярости!
+   ===================================================================== */
+(function () {
+  const arena = document.getElementById('arena-banner');
+  if (!arena) return;
+
+  const st = document.createElement('style');
+  st.textContent = `
+    #arena-banner { position: relative; overflow: visible !important; }
+
+    /* Плавное угрожающее парение Босса (только GPU transform — 60 FPS!) */
+    #arena-banner.boss-mode .boss-ava {
+      cursor: pointer;
+      user-select: none;
+      will-change: transform;
+      animation: bossFloat 1.9s ease-in-out infinite;
+    }
+    @keyframes bossFloat {
+      0%, 100% { transform: translateY(0) rotate(-3deg) scale(1); }
+      50%      { transform: translateY(-4px) rotate(4deg) scale(1.06); }
+    }
+
+    /* Режим ЯРОСТИ (когда у Босса мало HP!) */
+    #arena-banner.boss-enraged {
+      background: linear-gradient(135deg, #7f1d1d, #dc2626, #ea580c) !important;
+      border-color: #fef08a !important;
+    }
+    #arena-banner.boss-enraged .boss-ava {
+      border-color: #ef4444 !important;
+      background: rgba(254, 240, 138, 0.3) !important;
+      animation: bossRage 0.42s ease-in-out infinite !important;
+    }
+    @keyframes bossRage {
+      0%, 100% { transform: translate(0, 0) scale(1.08) rotate(-6deg); }
+      25%      { transform: translate(-2px, -3px) scale(1.12) rotate(6deg); }
+      50%      { transform: translate(2px, 1px) scale(1.06) rotate(-5deg); }
+      75%      { transform: translate(-1px, -2px) scale(1.11) rotate(5deg); }
+    }
+
+    /* Отдача при ударе по Боссу */
+    #arena-banner .boss-ava.anim-recoil {
+      animation: bossRecoil 0.42s ease !important;
+    }
+    @keyframes bossRecoil {
+      0%   { transform: scale(1); }
+      25%  { transform: translateX(-8px) rotate(-22deg) scale(0.84); }
+      60%  { transform: translateX(4px) rotate(12deg) scale(1.08); }
+      100% { transform: scale(1); }
+    }
+
+    /* Угрожающий выпад Босса (при ошибке игрока или клике) */
+    #arena-banner .boss-ava.anim-lunge {
+      animation: bossLunge 0.42s cubic-bezier(.34,1.56,.64,1) !important;
+    }
+    @keyframes bossLunge {
+      0%   { transform: scale(1); }
+      35%  { transform: translateX(14px) scale(1.26) rotate(12deg); }
+      70%  { transform: translateX(-3px) scale(0.96) rotate(-5deg); }
+      100% { transform: scale(1); }
+    }
+
+    /* Реплика-угроза Босса */
+    .boss-taunt {
+      font-size: 0.72rem;
+      font-weight: 800;
+      font-style: italic;
+      color: #fef08a;
+      margin-top: 2px;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Всплывающий урон (-1 HP / ⚔️ / 💥) */
+    .boss-fx-pop {
+      position: absolute;
+      left: 28px;
+      top: 4px;
+      z-index: 50;
+      pointer-events: none;
+      font-weight: 900;
+      font-size: 1.15rem;
+      color: #fef08a;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.65);
+      animation: dmgFloat 0.85s ease-out forwards;
+      white-space: nowrap;
+    }
+    .boss-fx-pop.atk { color: #fca5a5; font-size: 1.05rem; }
+    @keyframes dmgFloat {
+      0%   { transform: translate(-10%, 6px) scale(0.6); opacity: 0; }
+      25%  { transform: translate(-10%, -14px) scale(1.25); opacity: 1; }
+      100% { transform: translate(-10%, -44px) scale(0.95); opacity: 0; }
+    }
+  `;
+  document.head.appendChild(st);
+
+  // Реплики и характер каждого Босса
+  const BOSS_LINES = {
+    'Темный Рыцарь': {
+      intro:  '«Ха-ха! Попробуй пробить мою броню!»',
+      hit:    ['«Ай! Острый ход!»', '«Ого, вмятина на доспехах!»', '«Это случайность! Давай еще!»'],
+      rage:   '«Хватит! Теперь я дерусь в полную силу! 💢»',
+      attack: ['«ХА-ХА! Минус щит! Берегись!»', '«Попался в рыцарскую ловушку!»'],
+      poke:   ['«Не тыкай в меня — лучше ходи!»', '«Моя броня крепче стали!»']
+    },
+    'Огненный Дракон': {
+      intro:  '«Р-р-р! Сейчас поджарю твои фигуры!»',
+      hit:    ['«Ой! Мои чешуйки!»', '«Аргх! Это было больно!»', '«Хитрый шахматист попался!»'],
+      rage:   '«РРРААР! ЯРОСТЬ ДРАКОНА! 🔥🔥🔥»',
+      attack: ['«ФУУХ! Огненный удар по щиту!»', '«Ха-ха! Мое пламя сильнее!»'],
+      poke:   ['«Р-р-р! Осторожно, обожжешься!»', '«Я стерегу золотой сундук!»']
+    },
+    'Мега-Робот': {
+      intro:  '«БИП-БУП! Сканирую твои зевки...»',
+      hit:    ['«ОШИБКА 404! Больно процессору!»', '«ИСКРЫ! Как ты нашел этот ход?!»', '«Перезагрузка защиты...»'],
+      rage:   '«КРИТИЧЕСКИЙ УРОВЕНЬ! ТУРБО-РЕЖИМ! ⚡»',
+      attack: ['«ЛАЗЕРНЫЙ УДАР! Минус щит!»', '«БИП! Расчет верный — я побеждаю!»'],
+      poke:   ['«БИП! Не нажимай на мои кнопки!»', '«Мои микросхемы не знают пощады!»']
+    },
+    'Ледяной Титан': {
+      intro:  '«Бр-р-р! Заморожу твоего короля!»',
+      hit:    ['«Треск! Ты расколол мой лед!»', '«Ой! Становится жарко!»', '«Мой лед тает — не может быть!»'],
+      rage:   '«СНЕЖНАЯ БУРЯ! ТЕБЕ НЕ ПРОЙТИ! ❄️💢»',
+      attack: ['«ЛЕДЯНОЙ УДАР! Замерзай!»', '«Ха-ха! Твой щит заледенел!»'],
+      poke:   ['«Осторожно, приморожу палец!»', '«Холодный расчет победит!»']
+    },
+    'Босс-Магнус': {
+      intro:  '«Я вижу на 10 ходов вперед! А ты?»',
+      hit:    ['«Хм... Неплохой гроссмейстерский ход!»', '«Ого! Даже я этого не ожидал!»', '«Блестящая тактика!»'],
+      rage:   '«Включаю режим Чемпиона мира! 👑🔥»',
+      attack: ['«Зевок! За такое я наказываю!»', '«Считай глубже! Минус щит!»'],
+      poke:   ['«Шахматы любят тишину и расчет!»', '«Думаешь, обыграешь чемпиона?»']
+    }
+  };
+  const IDLE_TAUNTS = ['«Ну что, страшно ходить? 😈»', '«Тик-так, я жду твой ход!»', '«Твой король уже дрожит!»'];
+
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+  // Грозный рык Босса при клике или ярости (Web Audio API)
+  let growlCtx = null;
+  function bossGrowl() {
+    const sb = document.getElementById('btn-sound');
+    if (sb && sb.textContent === '🔇') return;
+    if (!growlCtx) growlCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (growlCtx.state === 'suspended') growlCtx.resume();
+    const t = growlCtx.currentTime;
+    const o = growlCtx.createOscillator(), g = growlCtx.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(145, t);
+    o.frequency.exponentialRampToValueAtTime(68, t + 0.26);
+    g.gain.setValueAtTime(0.11, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+    o.connect(g); g.connect(growlCtx.destination); o.start(t); o.stop(t + 0.28);
+  }
+
+  function spawnFx(text, isAtk = false) {
+    const el = document.createElement('div');
+    el.className = 'boss-fx-pop' + (isAtk ? ' atk' : '');
+    el.textContent = text;
+    arena.appendChild(el);
+    setTimeout(() => el.remove(), 900);
+  }
+
+  let prevBoss = null, prevHp = null, prevShields = null, currentTaunt = '', idleTimer = null;
+
+  function clearIdleTimer() { if (idleTimer) { clearInterval(idleTimer); idleTimer = null; } }
+
+  function enhanceBossBanner() {
+    obs.disconnect();
+
+    if (arena.classList.contains('boss-won')) {
+      clearIdleTimer();
+      arena.classList.remove('boss-enraged');
+      if (prevHp !== 0) spawnFx('🏆 ПОБЕДА!', false);
+      prevHp = 0;
+      const firstDiv = arena.querySelector('div');
+      if (firstDiv && !firstDiv.querySelector('.boss-taunt')) {
+        firstDiv.insertAdjacentHTML('beforeend', `<div class="boss-taunt" style="color:#fef9c3;">«Ой-ой... Сдаюсь! Забирай сокровища! 🏳️»</div>`);
+      }
+      obs.observe(arena, { childList: true, attributes: true, attributeFilter: ['class'] });
+      return;
+    }
+
+    if (!arena.classList.contains('boss-mode')) {
+      clearIdleTimer();
+      arena.classList.remove('boss-enraged');
+      prevBoss = null; prevHp = null; prevShields = null;
+      obs.observe(arena, { childList: true, attributes: true, attributeFilter: ['class'] });
+      return;
+    }
+
+    const txt = arena.textContent || '';
+    const bossName = Object.keys(BOSS_LINES).find(n => txt.includes(n)) || 'Темный Рыцарь';
+    const lines = BOSS_LINES[bossName];
+    const hpMatch = txt.match(/HP:\s*(\d+)\s*\/\s*(\d+)/);
+    const hp = hpMatch ? parseInt(hpMatch[1], 10) : 5;
+    const shields = (txt.match(/🛡️/g) || []).length;
+
+    let animClass = '';
+    if (prevBoss !== bossName || prevHp === null) {
+      // Новый Босс появился!
+      currentTaunt = lines.intro;
+      animClass = 'anim-lunge';
+      bossGrowl();
+    } else if (hp < prevHp) {
+      // Игрок ударил Босса!
+      currentTaunt = hp <= 2 ? lines.rage : pick(lines.hit);
+      animClass = 'anim-recoil';
+      spawnFx('⚔️ -1 HP!', false);
+    } else if (shields < prevShields) {
+      // Босс ударил по щиту игрока!
+      currentTaunt = pick(lines.attack);
+      animClass = 'anim-lunge';
+      spawnFx('💥 -1 🛡️!', true);
+    }
+
+    prevBoss = bossName; prevHp = hp; prevShields = shields;
+
+    // Включаем режим ЯРОСТИ при 1–2 HP!
+    arena.classList.toggle('boss-enraged', hp > 0 && hp <= 2);
+
+    // Вставляем строку угрозы под полоску HP
+    const infoCol = arena.querySelector('.boss-hp-track')?.parentElement;
+    if (infoCol && !infoCol.querySelector('.boss-taunt')) {
+      const tDiv = document.createElement('div');
+      tDiv.className = 'boss-taunt';
+      tDiv.id = 'boss-taunt-text';
+      tDiv.textContent = currentTaunt;
+      infoCol.appendChild(tDiv);
+    }
+
+    // Применяем разовую анимацию удара/выпада и клик по Боссу
+    const ava = document.getElementById('boss-ava');
+    if (ava) {
+      if (animClass) {
+        ava.classList.remove('anim-recoil', 'anim-lunge');
+        void ava.offsetWidth;
+        ava.classList.add(animClass);
+        setTimeout(() => ava.classList.remove('anim-recoil', 'anim-lunge'), 450);
+      }
+      ava.title = 'Нажми на Босса!';
+      ava.onclick = () => {
+        bossGrowl();
+        ava.classList.remove('anim-lunge'); void ava.offsetWidth; ava.classList.add('anim-lunge');
+        setTimeout(() => ava.classList.remove('anim-lunge'), 450);
+        const tEl = document.getElementById('boss-taunt-text');
+        if (tEl) tEl.textContent = pick(lines.poke);
+      };
+    }
+
+    // Периодические дразнилки, если игрок долго думает (раз в 12 секунд)
+    if (!idleTimer) {
+      idleTimer = setInterval(() => {
+        if (!arena.classList.contains('boss-mode')) { clearIdleTimer(); return; }
+        const a = document.getElementById('boss-ava'), tEl = document.getElementById('boss-taunt-text');
+        if (a && tEl) {
+          a.classList.add('anim-lunge');
+          setTimeout(() => a.classList.remove('anim-lunge'), 430);
+          tEl.textContent = pick(IDLE_TAUNTS);
+        }
+      }, 12000);
+    }
+
+    obs.observe(arena, { childList: true, attributes: true, attributeFilter: ['class'] });
+  }
+
+  const obs = new MutationObserver(enhanceBossBanner);
+  obs.observe(arena, { childList: true, attributes: true, attributeFilter: ['class'] });
+})();
+</script>
 </body>
 </html>
