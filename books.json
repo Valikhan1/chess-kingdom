@@ -4,20 +4,20 @@
     "name": "📘 Учебник Полгар (мат)",
     "file": "Polgar1.pgn",
     "computerFirst": false,
-    "version": 1
+    "version": 2
   },
   {
     "id": "mate1",
     "name": "⚔️ Мат в 1 ход",
     "file": "mate1.pgn",
     "computerFirst": false,
-    "version": 1
+    "version": 2
   },
   {
     "id": "ForcedMates",
     "name": "⚔️ Форсированный мат",
     "file": "ForcedMates.pgn",
     "computerFirst": false,
-    "version": 1
+    "version": 2
   }
 ]
