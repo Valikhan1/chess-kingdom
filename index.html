@@ -2527,12 +2527,33 @@ pickNextPuzzle();
     rushState = null; specialMode = 'normal'; renderArenaBanner(); updateModeUI();
   }
 
+  function getSolvedBossPool() {
+    const srsMap = getProfile().srsMap || {};
+    const isSolved = (p) => { const s = srsMap[p.id]; return !!(s && (s.reps > 0 || s.due > 0)); };
+    const active = _origGetActiveDeck();
+    if (active) {
+      const fromActive = active.puzzles.filter(isSolved).map(p => ({ puzzle: p, deck: active }));
+      if (fromActive.length >= 5) return fromActive;
+    }
+    const fromAll = [];
+    rootState.decks.forEach(d => d.puzzles.forEach(p => { if (isSolved(p)) fromAll.push({ puzzle: p, deck: d }); }));
+    return fromAll.length > 0 ? fromAll : getAllPuzzlesPool();
+  }
+
   function loadRandomArenaPuzzle() {
-    const pool = getAllPuzzlesPool(); if (!pool.length) return;
-    let avail = pool.filter(x => (!currentPuzzle || x.puzzle.id !== currentPuzzle.id) && (!rushState || !rushState.usedIds.has(x.puzzle.id)));
-    if (!avail.length) { if (rushState) rushState.usedIds.clear(); avail = pool; }
+    const isBoss = specialMode === 'boss' && bossState;
+    if (isBoss && !bossState.usedIds) bossState.usedIds = new Set();
+    const pool = isBoss ? getSolvedBossPool() : getAllPuzzlesPool();
+    if (!pool.length) return;
+    const used = isBoss ? bossState.usedIds : (rushState ? rushState.usedIds : null);
+    let avail = pool.filter(x => (!currentPuzzle || x.puzzle.id !== currentPuzzle.id) && (!used || !used.has(x.puzzle.id)));
+    if (!avail.length) {
+      if (used) used.clear();
+      avail = pool.filter(x => !currentPuzzle || x.puzzle.id !== currentPuzzle.id);
+    }
+    if (!avail.length) avail = pool;
     const pick = avail[Math.floor(Math.random() * avail.length)];
-    if (rushState) rushState.usedIds.add(pick.puzzle.id);
+    if (used) used.add(pick.puzzle.id);
     activeDeckOverride = pick.deck; startPuzzle(pick.puzzle);
   }
 
