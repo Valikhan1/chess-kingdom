@@ -2449,6 +2449,7 @@ pickNextPuzzle();
         const famBest = getFamilyRushBest();
         arenaBanner.innerHTML = `<div class="rush-stat rush-timer ${rushState.timeLeft <= 20 ? 'low' : ''}">⏱️ ${m}:${s}</div><div class="rush-stat" style="white-space:nowrap;">${hearts}</div><div class="rush-stat">🔥 ${rushState.score}</div><div style="font-size:0.7rem;font-weight:700;opacity:0.9;text-align:right;">Рекорд учеников:<br><b>${famBest.score} (${famBest.name})</b></div><button class="arena-exit-btn" id="btn-stop-rush">Стоп</button>`;
         document.getElementById('btn-stop-rush').addEventListener('click', () => endRush('manual'));
+    }    
     } else if (specialMode === 'mistakes') {
       const cnt = getProfile().stats.mistakes.length;
       arenaBanner.classList.add('mistakes-mode');
