@@ -2970,7 +2970,7 @@ pickNextPuzzle();
 </script>
 <script>
 /* =====================================================================
-   PWA v5: УЗКАЯ ШАПКА В 1 СТРОКУ + ПИТОМЕЦ ВИДЕН ПРЯМО НАД ДОСКОЙ!
+   PWA v6: ДОСКА НЕ СДВИГАЕТСЯ + КНОПКА «ДАЛЬШЕ!» НЕ НАЕЗЖАЕТ НА ДОСКУ
    ===================================================================== */
 (function () {
   const st = document.createElement('style');
@@ -2978,31 +2978,19 @@ pickNextPuzzle();
     html, body { max-width: 100% !important; overflow-x: hidden !important; }
     header { width: 100% !important; }
     main > * { min-width: 0 !important; }
-    .mob-bottom-nav, .mob-next-bar { display: none; }
+    .mob-bottom-nav, .mob-action-slot { display: none; }
     #btn-install-pwa { display: none; }
 
     @media (max-width: 900px) {
-      body { padding-bottom: 125px !important; }
+      body { padding-bottom: 72px !important; }
 
-      /* Ультра-компактная шапка в 1 аккуратную строчку */
+      /* Компактная шапка в 1 строчку */
       .logo { display: none !important; }
-      header {
-        flex-wrap: nowrap !important;
-        padding: 5px 7px !important;
-        gap: 4px !important;
-        justify-content: space-between !important;
-      }
+      header { flex-wrap: nowrap !important; padding: 5px 7px !important; gap: 4px !important; justify-content: space-between !important; }
       .header-left { flex-shrink: 1; min-width: 0; gap: 4px !important; }
       .stats-bar { flex-wrap: nowrap !important; gap: 4px !important; flex-shrink: 0; }
       .rank-box, #btn-open-shop, #btn-open-badges, #btn-open-champs { display: none !important; }
-
-      .profile-chip {
-        max-width: 112px;
-        padding: 2px 7px 2px 2px !important;
-        font-size: 0.74rem !important;
-        gap: 4px !important;
-        box-shadow: 0 2px 0 #0284c7 !important;
-      }
+      .profile-chip { max-width: 112px; padding: 2px 7px 2px 2px !important; font-size: 0.74rem !important; gap: 4px !important; box-shadow: 0 2px 0 #0284c7 !important; }
       #chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .profile-chip-ava { width: 22px !important; height: 22px !important; font-size: 0.95rem !important; }
       .pill { padding: 2px 6px !important; font-size: 0.74rem !important; gap: 3px !important; box-shadow: 0 2px 0 #e2e8f0 !important; white-space: nowrap; }
@@ -3016,73 +3004,76 @@ pickNextPuzzle();
       .mode-pill { flex-direction: column !important; font-size: 0.67rem !important; padding: 4px 2px !important; gap: 1px !important; line-height: 1.1; min-width: 0; }
       .mode-cnt { padding: 1px 5px !important; font-size: 0.62rem !important; }
 
-      /* Питомец и облачко прямо над доской! */
+      /* Питомец с ФИКСИРОВАННОЙ высотой — доска больше НЕ прыгает! */
       .board-wrapper .mascot-card {
         width: 100%;
         background: rgba(255,255,255,0.96);
         border: 2px solid #cbd5e1;
         border-radius: 15px;
-        padding: 9px 9px 7px 11px !important;
-        margin: 3px 0 0 !important;
+        padding: 7px 8px 6px 10px !important;
+        margin: 2px 0 0 !important;
         align-items: center !important;
-        gap: 10px !important;
+        gap: 9px !important;
         overflow: visible;
         box-shadow: 0 3px 10px rgba(15,23,42,0.08);
       }
-      .board-wrapper .mascot-avatar { width: 48px !important; height: 48px !important; font-size: 1.7rem !important; }
-      .board-wrapper .mascot-hat { top: -15px !important; font-size: 1.2rem !important; }
-      .board-wrapper .aura-tag { font-size: 0.54rem !important; padding: 0 5px !important; bottom: -7px !important; }
-      .board-wrapper .speech-bubble { padding: 6px 9px !important; font-size: 0.78rem !important; line-height: 1.28 !important; border-radius: 12px !important; }
+      .board-wrapper .mascot-avatar { width: 46px !important; height: 46px !important; font-size: 1.65rem !important; }
+      .board-wrapper .mascot-hat { top: -14px !important; font-size: 1.15rem !important; }
+      .board-wrapper .aura-tag { font-size: 0.52rem !important; padding: 0 5px !important; bottom: -7px !important; }
+      .board-wrapper .speech-bubble {
+        height: 52px !important;
+        padding: 5px 8px !important;
+        font-size: 0.74rem !important;
+        line-height: 1.24 !important;
+        border-radius: 12px !important;
+        overflow-y: auto;
+      }
       .right-col .card > h2 { display: none !important; }
+      .board-hint-line { display: none !important; }
 
-      /* Компактная полоска хода и доска */
+      /* Компактная полоска хода + умный размер доски, чтобы кнопка под ней всегда помещалась */
       .turn-banner { padding: 4px 10px !important; font-size: 0.82rem !important; border-radius: 12px !important; }
       .turn-dot { width: 13px !important; height: 13px !important; margin-right: 5px !important; }
-      .board-stage { width: 100% !important; max-width: min(calc(100vw - 16px), 470px) !important; border-width: 4px !important; }
-      body.has-arena .board-stage { width: 100% !important; max-width: min(calc(100vw - 16px), 430px) !important; }
+      .board-stage {
+        width: 100% !important;
+        max-width: min(calc(100vw - 16px), calc(100vh - 300px), 460px) !important;
+        max-width: min(calc(100vw - 16px), calc(100dvh - 300px), 460px) !important;
+        border-width: 4px !important;
+      }
+      body.has-arena .board-stage {
+        max-width: min(calc(100vw - 16px), calc(100vh - 365px), 430px) !important;
+        max-width: min(calc(100vw - 16px), calc(100dvh - 365px), 430px) !important;
+      }
 
-      /* Повтор ходов + Lichess в 1 строку */
-      .replay-bar { flex-wrap: nowrap !important; padding: 5px 7px !important; gap: 4px !important; }
-      .rep-btn { padding: 3px 7px !important; font-size: 0.78rem !important; }
+      /* Свой слот кнопок СТРОГО ПОД ДОСКОЙ (никогда не наезжает на фигуры!) */
+      .mob-action-slot {
+        display: flex;
+        width: 100%;
+        gap: 8px;
+        min-height: 44px;
+        align-items: center;
+      }
+      .mob-action-slot .btn { padding: 9px 12px; font-size: 0.9rem; border-radius: 13px; }
+      .mob-action-slot .btn-green { flex: 1; font-size: 0.98rem; }
+      .mob-action-slot .mob-info-btn {
+        width: auto;
+        padding: 9px 13px;
+        background: #fef9c3;
+        border-color: #facc15;
+        color: #713f12;
+        box-shadow: 0 4px 0 #eab308;
+      }
+
+      /* Повтор ходов в 1 строку */
+      .replay-bar { flex-wrap: nowrap !important; padding: 4px 7px !important; gap: 4px !important; }
+      .rep-btn { padding: 3px 8px !important; font-size: 0.78rem !important; }
       #rep-label { font-size: 0.72rem !important; padding: 0 3px !important; white-space: nowrap; }
-      .lichess-btn { padding: 4px 8px !important; font-size: 0.72rem !important; white-space: nowrap; }
 
       /* Вкладки Игра / Задачи */
       .left-col { display: none !important; }
       body.mob-tab-tasks .left-col { display: flex !important; }
       body.mob-tab-tasks .board-wrapper,
-      body.mob-tab-tasks .right-col,
-      body.mob-tab-tasks .mob-next-bar { display: none !important; }
-
-      /* Плавающая кнопка «Дальше! 🚀» */
-      .mob-next-bar {
-        position: fixed;
-        left: 10px; right: 10px;
-        bottom: calc(64px + env(safe-area-inset-bottom, 0px));
-        z-index: 85;
-        gap: 8px;
-        align-items: center;
-        animation: slideUpFast 0.22s cubic-bezier(.34,1.56,.64,1);
-      }
-      .mob-next-bar.visible { display: flex; }
-      .mob-next-bar .btn-green {
-        flex: 1;
-        padding: 11px 16px;
-        font-size: 1.02rem;
-        border-radius: 16px;
-        box-shadow: 0 5px 0 #15803d, 0 8px 18px rgba(0,0,0,0.22);
-      }
-      .mob-next-bar .mob-info-btn {
-        width: auto;
-        padding: 11px 13px;
-        border-radius: 16px;
-        font-size: 1rem;
-        background: #fef9c3;
-        border-color: #facc15;
-        color: #713f12;
-        box-shadow: 0 5px 0 #eab308, 0 8px 18px rgba(0,0,0,0.18);
-      }
-      @keyframes slideUpFast { from { transform: translateY(35px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+      body.mob-tab-tasks .right-col { display: none !important; }
 
       /* Нижняя панель навигации */
       .mob-bottom-nav {
@@ -3107,11 +3098,12 @@ pickNextPuzzle();
   `;
   document.head.appendChild(st);
 
-  // Переносим карточку питомца прямо над доской на мобильных экранах (и возвращаем на ПК)
+  // Переносим питомца над доской на мобильных
   const mascotCard = document.querySelector('.mascot-card');
   const rightCard = document.querySelector('.right-col .card');
   const boardWrap = document.querySelector('.board-wrapper');
   const turnBannerEl = boardWrap?.querySelector('.turn-banner');
+  const boardStageEl = document.getElementById('board-stage');
 
   function placeMascotForViewport() {
     if (!mascotCard || !rightCard || !boardWrap || !turnBannerEl) return;
@@ -3128,59 +3120,65 @@ pickNextPuzzle();
   placeMascotForViewport();
   window.addEventListener('resize', placeMascotForViewport);
 
-  if (window.innerWidth <= 900) {
-    const liBtn = document.getElementById('btn-lichess');
-    if (liBtn) liBtn.textContent = '🔍 Lichess';
-  }
-  const hintLine = document.querySelector('.board-hint-line');
-  if (hintLine && window.matchMedia('(pointer: coarse)').matches) {
-    hintLine.textContent = 'Перетаскивай фигуры пальцем • ↗️ — стрелочки';
-  }
-
-  // Плавающая кнопка «Дальше! 🚀»
-  const mobNextBar = document.createElement('div');
-  mobNextBar.className = 'mob-next-bar';
-  mobNextBar.innerHTML = `
-    <button class="btn mob-info-btn" id="mob-scroll-info" title="Читать объяснение / Сундуки" style="display:none;">💬</button>
-    <button class="btn btn-green" id="mob-next-go">Дальше! 🚀</button>
+  // Встроенный слот кнопок СТРОГО ПОД ДОСКОЙ (внутри потока, никогда не закрывает фигуры!)
+  const mobSlot = document.createElement('div');
+  mobSlot.className = 'mob-action-slot';
+  mobSlot.innerHTML = `
+    <button class="btn btn-orange" id="mob-btn-hint" style="flex:1;">💡 Подсказка (−1)</button>
+    <button class="btn" id="mob-btn-retry" style="width:auto;padding:9px 14px;">🔄</button>
+    <button class="btn mob-info-btn" id="mob-scroll-info" title="Объяснение" style="display:none;">💬</button>
+    <button class="btn btn-green" id="mob-next-go" style="display:none;">Дальше! 🚀</button>
   `;
-  document.body.appendChild(mobNextBar);
+  if (boardWrap && boardStageEl) {
+    if (boardStageEl.nextSibling) boardWrap.insertBefore(mobSlot, boardStageEl.nextSibling);
+    else boardWrap.appendChild(mobSlot);
+  }
 
+  const mobHint = document.getElementById('mob-btn-hint');
+  const mobRetry = document.getElementById('mob-btn-retry');
   const mobNextGo = document.getElementById('mob-next-go');
   const mobScrollInfo = document.getElementById('mob-scroll-info');
 
-  function syncMobNextBar() {
+  function syncMobSlot() {
     const btnNext = document.getElementById('btn-next');
     const btnPrac = document.getElementById('btn-practice');
+    const btnHint = document.getElementById('btn-hint');
     const cBox = document.getElementById('ui-comment');
     const nextVis = btnNext && btnNext.style.display !== 'none';
     const pracVis = !nextVis && btnPrac && btnPrac.style.display !== 'none';
 
     if (nextVis || pracVis) {
-      mobNextBar.classList.add('visible');
+      mobHint.style.display = 'none';
+      mobRetry.style.display = 'none';
+      mobNextGo.style.display = 'inline-flex';
       mobNextGo.textContent = nextVis ? (btnNext.textContent || 'Дальше! 🚀') : '🎮 Играть еще!';
       mobNextGo.dataset.target = nextVis ? 'btn-next' : 'btn-practice';
       mobScrollInfo.style.display = (cBox && cBox.style.display !== 'none') ? 'inline-flex' : 'none';
     } else {
-      mobNextBar.classList.remove('visible');
+      mobNextGo.style.display = 'none';
+      mobScrollInfo.style.display = 'none';
+      mobHint.style.display = 'inline-flex';
+      mobRetry.style.display = 'inline-flex';
+      mobHint.disabled = !!(btnHint && btnHint.disabled);
     }
   }
 
+  mobHint.addEventListener('click', () => document.getElementById('btn-hint')?.click());
+  mobRetry.addEventListener('click', () => document.getElementById('btn-retry')?.click());
   mobNextGo.addEventListener('click', () => {
     const targetId = mobNextGo.dataset.target || 'btn-next';
     document.getElementById(targetId)?.click();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   });
-
   mobScrollInfo.addEventListener('click', () => {
     document.getElementById('ui-comment')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
 
-  const nextObs = new MutationObserver(syncMobNextBar);
-  ['btn-next', 'btn-practice', 'ui-comment'].forEach(id => {
+  const slotObs = new MutationObserver(syncMobSlot);
+  ['btn-next', 'btn-practice', 'btn-hint', 'ui-comment'].forEach(id => {
     const el = document.getElementById(id);
-    if (el) nextObs.observe(el, { attributes: true, attributeFilter: ['style'], childList: true });
+    if (el) slotObs.observe(el, { attributes: true, attributeFilter: ['style', 'disabled'], childList: true });
   });
+  syncMobSlot();
 
   // Нижняя панель навигации
   const nav = document.createElement('nav');
@@ -3199,13 +3197,9 @@ pickNextPuzzle();
       nav.querySelectorAll('.mob-nav-btn').forEach(b => b.classList.toggle('active', b.dataset.mob === tab));
       document.body.classList.toggle('mob-tab-tasks', tab === 'tasks');
       window.scrollTo({ top: 0, behavior: 'smooth' });
-    } else if (tab === 'shop') {
-      document.getElementById('btn-open-shop')?.click();
-    } else if (tab === 'badges') {
-      document.getElementById('btn-open-badges')?.click();
-    } else if (tab === 'champs') {
-      document.getElementById('btn-open-champs')?.click();
-    }
+    } else if (tab === 'shop') document.getElementById('btn-open-shop')?.click();
+    else if (tab === 'badges') document.getElementById('btn-open-badges')?.click();
+    else if (tab === 'champs') document.getElementById('btn-open-champs')?.click();
   }
   nav.querySelectorAll('.mob-nav-btn').forEach(b => b.addEventListener('click', () => setMobTab(b.dataset.mob)));
 
@@ -3213,7 +3207,7 @@ pickNextPuzzle();
     const _origStart = startPuzzle;
     startPuzzle = function (p) {
       _origStart(p);
-      syncMobNextBar();
+      syncMobSlot();
       if (document.body.classList.contains('mob-tab-tasks')) setMobTab('play');
     };
   }
