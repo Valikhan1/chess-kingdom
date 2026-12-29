@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chess-kingdom-v9';
+const CACHE_NAME = 'chess-kingdom-v10';
 const FILES = ['./', './index.html', './chess.min.js', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
