@@ -2440,11 +2440,15 @@ pickNextPuzzle();
       }
     } else if (specialMode === 'rush' && rushState) {
       arenaBanner.classList.add('rush-mode');
-      const m = String(Math.floor(rushState.timeLeft / 60)).padStart(2, '0'), s = String(rushState.timeLeft % 60).padStart(2, '0');
-      const hearts = '❤️'.repeat(rushState.hearts) + '🖤'.repeat(Math.max(0, 3 - rushState.hearts));
-      const famBest = getFamilyRushBest();
-      arenaBanner.innerHTML = `<div class="rush-stat rush-timer ${rushState.timeLeft <= 20 ? 'low' : ''}">⏱️ ${m}:${s}</div><div class="rush-stat">${hearts}</div><div class="rush-stat">🔥 ${rushState.score}</div><div style="font-size:0.72rem;font-weight:700;opacity:0.9;text-align:right;">Рекорд семьи: <b>${famBest.score} (${famBest.name})</b></div><button class="arena-exit-btn" id="btn-stop-rush">Стоп</button>`;
-      document.getElementById('btn-stop-rush').addEventListener('click', () => endRush('manual'));
+      if (rushState.finished) {
+        arenaBanner.innerHTML = `<div class="rush-stat">⚡ Штурм завершен • 🔥 ${rushState.score}</div><button class="arena-exit-btn" id="btn-rush-restart">⚡ Еще раз!</button>`;
+        document.getElementById('btn-rush-restart').addEventListener('click', () => setMode('rush'));
+      } else {
+        const m = String(Math.floor(rushState.timeLeft / 60)).padStart(2, '0'), s = String(rushState.timeLeft % 60).padStart(2, '0');
+        const hearts = '❤️'.repeat(rushState.hearts) + '🖤'.repeat(Math.max(0, 3 - rushState.hearts));
+        const famBest = getFamilyRushBest();
+        arenaBanner.innerHTML = `<div class="rush-stat rush-timer ${rushState.timeLeft <= 20 ? 'low' : ''}">⏱️ ${m}:${s}</div><div class="rush-stat" style="white-space:nowrap;">${hearts}</div><div class="rush-stat">🔥 ${rushState.score}</div><div style="font-size:0.7rem;font-weight:700;opacity:0.9;text-align:right;">Рекорд учеников:<br><b>${famBest.score} (${famBest.name})</b></div><button class="arena-exit-btn" id="btn-stop-rush">Стоп</button>`;
+        document.getElementById('btn-stop-rush').addEventListener('click', () => endRush('manual'));
     } else if (specialMode === 'mistakes') {
       const cnt = getProfile().stats.mistakes.length;
       arenaBanner.classList.add('mistakes-mode');
@@ -2524,7 +2528,8 @@ pickNextPuzzle();
     rushModal.classList.add('open');
     document.getElementById('btn-rush-again').addEventListener('click', () => { rushModal.classList.remove('open'); setMode('rush'); });
     document.getElementById('btn-rush-exit').addEventListener('click', () => { rushModal.classList.remove('open'); setMode('normal'); });
-    rushState = null; specialMode = 'normal'; renderArenaBanner(); updateModeUI();
+    puzzleSolved = true; document.getElementById('btn-hint').disabled = true;
+    rushState = { finished: true, score }; renderArenaBanner(); updateModeUI();
   }
 
   function getSolvedBossPool() {
@@ -2595,18 +2600,30 @@ pickNextPuzzle();
   document.getElementById('rep-last').addEventListener('click', () => goToReplay(replayFens.length - 1));
 
   /* 8. ПРЕВРАЩЕНИЕ ПЕШКИ */
+  let promoOpenedAt = 0;
   function openPromoPicker(from, to, color) {
+    promoOpenedAt = Date.now();
     const box = document.getElementById('promo-choices'); box.innerHTML = '';
     ['q','r','b','n'].forEach(pType => {
       const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'promo-btn';
       btn.title = { q:'Ферзь', r:'Ладья', b:'Слон', n:'Конь' }[pType];
       btn.innerHTML = getPieceSVG(pType, color);
-      btn.addEventListener('click', () => { promoOverlay.classList.remove('open'); attemptMove(from, to, pType); });
+      btn.addEventListener('pointerup', (e) => {
+        e.stopPropagation();
+        if (Date.now() - promoOpenedAt < 180) return;
+        promoOverlay.classList.remove('open');
+        attemptMove(from, to, pType);
+      });
       box.appendChild(btn);
     });
     promoOverlay.classList.add('open');
   }
-  promoOverlay.addEventListener('click', (e) => { if (e.target === promoOverlay) promoOverlay.classList.remove('open'); });
+  promoOverlay.addEventListener('pointerdown', (e) => {
+    if (e.target === promoOverlay && Date.now() - promoOpenedAt > 250) {
+      promoOverlay.classList.remove('open');
+      selectedSq = null; renderBoard();
+    }
+  });
 
   /* 9. ПЕРЕХВАТ ХОДОВ: МГНОВЕННАЯ ОТРИСОВКА ДОСКИ, ЗАТЕМ НАГРАДЫ! */
   const _origGetActiveDeck = getActiveDeck;
